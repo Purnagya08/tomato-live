@@ -50,4 +50,15 @@ export const migrate = () => pool.query(`
     order_id uuid NOT NULL REFERENCES orders,
     received_at timestamptz NOT NULL DEFAULT now()
   );
+  CREATE TABLE IF NOT EXISTS offers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id uuid NOT NULL REFERENCES orders,
+    rider_id uuid NOT NULL REFERENCES users,
+    status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','ACCEPTED','EXPIRED')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS one_live_offer ON offers (order_id) WHERE status = 'PENDING';
+  CREATE INDEX IF NOT EXISTS offers_rider ON offers (rider_id, status);
+  CREATE INDEX IF NOT EXISTS orders_rider ON orders (rider_id, status);
 `);
