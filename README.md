@@ -9,8 +9,8 @@ Order dispatch and live tracking backend.
     npm test
 
 ## Status
-Done: auth and roles, order state machine, idempotent creation, payment webhook, eval actors.
-Next: rider locations, dispatch, tracking, AI support, API docs.
+Done: auth and roles, order state machine, idempotent creation, payment webhook, eval actors, rider locations (Redis GEO, offline after 60 s).
+Next: dispatch, tracking, AI support, API docs.
 
 ## Notes
 - Money is an integer in the smallest unit (paise).

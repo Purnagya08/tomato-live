@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { tx } from './db.js';
 import { sign } from './auth.js';
 import { parse } from './errors.js';
+import { saveLocation } from './locations.js';
 
 const count = z.number().int().min(0).max(500).default(0);
 const input = z.object({
@@ -29,5 +30,6 @@ export async function createActors(req, res) {
       customers: await make('customer', body.customers),
     };
   });
+  await Promise.all(out.riders.map((r) => saveLocation(r.id, body.near.lat, body.near.lng)));
   res.status(201).json(out);
 }
