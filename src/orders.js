@@ -5,6 +5,7 @@ import { pool, tx } from './db.js';
 import { requireRole } from './auth.js';
 import { ApiError, parse } from './errors.js';
 import { STATUSES, checkTransition } from './state.js';
+import { enqueueDispatch } from './dispatch.js';
 
 export const ordersRouter = Router();
 
@@ -82,5 +83,9 @@ ordersRouter.post('/:id/status', requireRole(), async (req, res) => {
       'UPDATE orders SET status=$2, updated_at=now() WHERE id=$1 RETURNING *', [order.id, status]);
     return rows[0];
   });
+  if (status === 'READY') {
+    // queued after commit; if this fails, the sweeper picks the order up
+    await enqueueDispatch(updated.id).catch((err) => console.error(err.message));
+  }
   res.json(view(updated));
 });
