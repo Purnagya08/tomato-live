@@ -39,6 +39,7 @@ test('parallel dispatch never exceeds capacity or assigns twice', async () => {
   assert.equal((await one('SELECT count(*)::int AS n FROM orders WHERE rider_id=$1', [rider])).n, 1);
 
   await pool.query('DELETE FROM offers WHERE order_id = ANY($1)', [orders]);
+  await pool.query('DELETE FROM order_events WHERE order_id = ANY($1)', [orders]);
   await pool.query('DELETE FROM orders WHERE id = ANY($1)', [orders]);
   await pool.query('DELETE FROM users WHERE id = ANY($1)', [[rider, shop, customer]]);
   await redis.zrem('riders:geo', rider);

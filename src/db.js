@@ -61,4 +61,12 @@ export const migrate = () => pool.query(`
   CREATE UNIQUE INDEX IF NOT EXISTS one_live_offer ON offers (order_id) WHERE status = 'PENDING';
   CREATE INDEX IF NOT EXISTS offers_rider ON offers (rider_id, status);
   CREATE INDEX IF NOT EXISTS orders_rider ON orders (rider_id, status);
+  CREATE TABLE IF NOT EXISTS order_events (
+    id bigserial PRIMARY KEY,
+    order_id uuid NOT NULL REFERENCES orders,
+    type text NOT NULL,
+    detail jsonb NOT NULL DEFAULT '{}',
+    at timestamptz NOT NULL DEFAULT clock_timestamp()
+  );
+  CREATE INDEX IF NOT EXISTS order_events_order ON order_events (order_id, at);
 `);

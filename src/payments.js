@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { tx } from './db.js';
 import { config } from './config.js';
 import { ApiError, parse } from './errors.js';
+import { logEvent } from './events.js';
 
 export function verifySignature(header, raw, secret, now = Date.now() / 1000) {
   const match = /^t=(\d+),v1=([0-9a-f]{64})$/i.exec(header ?? '');
@@ -35,6 +36,7 @@ export async function webhook(req, res) {
     if (order.status === 'CANCELLED') throw new ApiError(409, 'ORDER_CANCELLED', 'Order was cancelled');
     await db.query('INSERT INTO payment_events (id, order_id) VALUES ($1,$2)', [id, order.id]);
     await db.query('UPDATE orders SET paid_at=COALESCE(paid_at, now()) WHERE id=$1', [order.id]);
+    await logEvent(db, order.id, 'PAID', { event_id: id });
     return false;
   });
   res.json({ received: true, duplicate });

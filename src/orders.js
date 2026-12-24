@@ -7,6 +7,7 @@ import { ApiError, parse } from './errors.js';
 import { STATUSES, checkTransition } from './state.js';
 import { enqueueDispatch } from './dispatch.js';
 import { attachClient, publishOrder } from './tracking.js';
+import { logEvent } from './events.js';
 
 export const ordersRouter = Router();
 
@@ -53,7 +54,10 @@ ordersRouter.post('/', requireRole('customer'), async (req, res) => {
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (customer_id, idem_key) DO NOTHING RETURNING *`,
     [req.user.sub, body.restaurant_id, JSON.stringify(body.items), total,
       body.drop.lat, body.drop.lng, key, hash]);
-  if (inserted.rows[0]) return res.status(201).json(view(inserted.rows[0]));
+  if (inserted.rows[0]) {
+    await logEvent(pool, inserted.rows[0].id, 'PLACED');
+    return res.status(201).json(view(inserted.rows[0]));
+  }
 
   const { rows: [existing] } = await pool.query(
     'SELECT * FROM orders WHERE customer_id=$1 AND idem_key=$2', [req.user.sub, key]);
@@ -82,6 +86,7 @@ ordersRouter.post('/:id/status', requireRole(), async (req, res) => {
     }
     const { rows } = await db.query(
       'UPDATE orders SET status=$2, updated_at=now() WHERE id=$1 RETURNING *', [order.id, status]);
+    await logEvent(db, order.id, status, { by: req.user.role });
     return rows[0];
   });
   if (status === 'READY') {

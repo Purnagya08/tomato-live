@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { pool, tx } from './db.js';
 import { ApiError } from './errors.js';
 import { nearestRiders } from './locations.js';
+import { logEvent } from './events.js';
 
 export const OFFER_MS = 30_000;
 const RADIUS_KM = 5;
@@ -33,9 +34,10 @@ export async function dispatch(orderId) {
     const order = await lockOrder(db, orderId);
     if (!order || order.status !== 'READY' || order.rider_id) return null;
 
-    await db.query(
-      "UPDATE offers SET status='EXPIRED' WHERE order_id=$1 AND status='PENDING' AND expires_at <= clock_timestamp()",
+    const expired = await db.query(
+      "UPDATE offers SET status='EXPIRED' WHERE order_id=$1 AND status='PENDING' AND expires_at <= clock_timestamp() RETURNING rider_id",
       [orderId]);
+    for (const e of expired.rows) await logEvent(db, orderId, 'OFFER_EXPIRED', { rider_id: e.rider_id });
     const live = await db.query("SELECT 1 FROM offers WHERE order_id=$1 AND status='PENDING'", [orderId]);
     if (live.rowCount) return null;
 
@@ -57,6 +59,7 @@ export async function dispatch(orderId) {
         `INSERT INTO offers (order_id, rider_id, expires_at)
          VALUES ($1,$2, clock_timestamp() + $3 * interval '1 millisecond') RETURNING id`,
         [orderId, id, OFFER_MS]);
+      await logEvent(db, orderId, 'OFFER_CREATED', { rider_id: id });
       return created;
     }
     return null;
@@ -96,6 +99,7 @@ export async function acceptOffer(riderId, offerId) {
     }
     await db.query('UPDATE orders SET rider_id=$2, updated_at=now() WHERE id=$1', [order.id, riderId]);
     await db.query("UPDATE offers SET status='ACCEPTED' WHERE id=$1", [offerId]);
+    await logEvent(db, order.id, 'RIDER_ASSIGNED', { rider_id: riderId });
     return result;
   });
 }
