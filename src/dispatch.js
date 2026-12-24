@@ -47,9 +47,16 @@ export async function dispatch(orderId) {
     const { rows: tried } = await db.query(
       "SELECT rider_id FROM offers WHERE order_id=$1 AND created_at > now() - interval '2 minutes'", [orderId]);
     const skip = new Set(tried.map((t) => t.rider_id));
+    // One query drops riders already at capacity. Only a hint: the locked check below decides.
+    const { rows: roomy } = await db.query(
+      `SELECT u.id FROM users u WHERE u.id = ANY($1) AND u.capacity >
+         (SELECT count(*) FROM orders o WHERE o.rider_id=u.id AND o.status IN ('READY','PICKED_UP')) +
+         (SELECT count(*) FROM offers f WHERE f.rider_id=u.id AND f.status='PENDING' AND f.expires_at > clock_timestamp())`,
+      [candidates.map((c) => c.id)]);
+    const open = new Set(roomy.map((r) => r.id));
 
     for (const { id } of candidates) {
-      if (skip.has(id)) continue;
+      if (skip.has(id) || !open.has(id)) continue;
       // SKIP LOCKED: if another worker is deciding about this rider, move on
       const { rows: [rider] } = await db.query(
         "SELECT capacity FROM users WHERE id=$1 AND role='rider' FOR NO KEY UPDATE SKIP LOCKED", [id]);
