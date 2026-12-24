@@ -8,6 +8,7 @@ import { STATUSES, checkTransition } from './state.js';
 import { enqueueDispatch } from './dispatch.js';
 import { attachClient, publishOrder } from './tracking.js';
 import { logEvent } from './events.js';
+import { limit } from './ratelimit.js';
 
 export const ordersRouter = Router();
 
@@ -38,7 +39,7 @@ async function findOrder(db, id, lock = '') {
   return rows[0];
 }
 
-ordersRouter.post('/', requireRole('customer'), async (req, res) => {
+ordersRouter.post('/', requireRole('customer'), limit('orders', 300, 60), async (req, res) => {
   const key = parse(z.string().min(1).max(200), req.get('idempotency-key'));
   const body = parse(newOrder, req.body);
   const hash = createHash('sha256').update(JSON.stringify(body)).digest('hex');

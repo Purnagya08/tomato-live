@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { pool } from './db.js';
 import { config } from './config.js';
 import { ApiError, parse } from './errors.js';
+import { limit } from './ratelimit.js';
 
 export const sign = (user) =>
   jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, { expiresIn: '12h' });
@@ -25,6 +26,7 @@ export const requireRole = (...roles) => (req, res, next) => {
 };
 
 export const authRouter = Router();
+authRouter.use(limit('auth', 20, 60, 'ip')); // slows down password guessing
 const credentials = z.object({ email: z.string().email(), password: z.string().min(8).max(72) });
 
 // admin is deliberately not self-registrable

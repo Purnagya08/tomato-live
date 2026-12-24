@@ -5,6 +5,7 @@ import { requireRole } from './auth.js';
 import { ApiError, parse } from './errors.js';
 import { loadEvents } from './events.js';
 import { classifyDelay } from './classify.js';
+import { limit } from './ratelimit.js';
 import { trackingState } from './tracking.js';
 
 export const supportRouter = Router();
@@ -125,7 +126,7 @@ async function askRules(user, question, orderId) {
   return { answer, used, order_id: id };
 }
 
-supportRouter.post('/ask', requireRole('customer', 'admin'), async (req, res) => {
+supportRouter.post('/ask', requireRole('customer', 'admin'), limit('support', 20, 60), async (req, res) => {
   const { question, order_id } = parse(z.object({
     question: z.string().min(3).max(500), order_id: z.string().uuid().optional(),
   }), req.body);
