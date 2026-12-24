@@ -10,7 +10,9 @@ export const sign = (user) =>
   jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, { expiresIn: '12h' });
 
 export const requireRole = (...roles) => (req, res, next) => {
-  const token = req.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
+  // browsers' EventSource cannot set headers, so the track stream also accepts ?token=
+  const token = req.get('authorization')?.match(/^Bearer (.+)$/)?.[1] ??
+    (req.path.endsWith('/track') ? req.query.token : undefined);
   try {
     req.user = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {

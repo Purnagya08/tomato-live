@@ -21,6 +21,11 @@ export async function nearestRiders(lat, lng, radiusKm, limit = 10) {
     .map(([id, km]) => ({ id, km: Number(km) }));
 }
 
+export async function riderPosition(id) {
+  const [p] = await redis.geopos(GEO, id);
+  return p ? { lat: Number(p[1]), lng: Number(p[0]) } : null;
+}
+
 // Lua runs atomically, so a ping cannot land between finding and removing a stale rider.
 const SWEEP = `
 local stale = redis.call('ZRANGEBYSCORE', KEYS[2], '-inf', '(' .. ARGV[1])

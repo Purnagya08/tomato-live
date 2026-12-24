@@ -6,6 +6,7 @@ import { requireRole } from './auth.js';
 import { ApiError, parse } from './errors.js';
 import { STATUSES, checkTransition } from './state.js';
 import { enqueueDispatch } from './dispatch.js';
+import { attachClient, publishOrder } from './tracking.js';
 
 export const ordersRouter = Router();
 
@@ -26,7 +27,7 @@ const view = (o) => ({
   created_at: o.created_at, updated_at: o.updated_at,
 });
 
-const owns = (user, o) => user.role === 'admin' ||
+export const owns = (user, o) => user.role === 'admin' ||
   { customer: o.customer_id, restaurant: o.restaurant_id, rider: o.rider_id }[user.role] === user.sub;
 
 async function findOrder(db, id, lock = '') {
@@ -87,5 +88,13 @@ ordersRouter.post('/:id/status', requireRole(), async (req, res) => {
     // queued after commit; if this fails, the sweeper picks the order up
     await enqueueDispatch(updated.id).catch((err) => console.error(err.message));
   }
+  await publishOrder(updated.id, 'status');
   res.json(view(updated));
+});
+
+// Server-sent events: snapshot first, then status and location updates with a fresh ETA.
+ordersRouter.get('/:id/track', requireRole(), async (req, res) => {
+  const order = await findOrder(pool, req.params.id);
+  if (!owns(req.user, order)) throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+  await attachClient(order.id, res);
 });
