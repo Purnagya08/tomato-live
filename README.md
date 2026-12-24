@@ -1,51 +1,48 @@
 # Tomato Live
-Order dispatch and live tracking backend.
 
-## Run
-    docker compose up -d
-    cp .env.example .env
-    npm install
-    npm start
-    npm test
+Backend for food-order dispatch and live tracking: orders, payments, rider locations, dispatch to the nearest free rider, live tracking with ETA, and an AI support assistant. Design notes are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Status
-Done: auth and roles, order state machine, idempotent creation, payment webhook, eval actors, rider locations (Redis GEO, offline after 60 s).
-Also done: queue-based dispatch, live tracking (SSE), AI support, API docs, rate limiting, simulator.
-Next: deployment.
+- **Live:** `<add your Render URL>` (API docs at `/docs`, health at `/health`)
+- **Stack:** Node 22, Express 5, Postgres, Redis (GEO, BullMQ queue, pub/sub), JWT.
+
+## Setup
+```
+docker compose up -d        # Postgres on 5433, Redis on 6379
+cp .env.example .env
+npm install
+npm test                    # needs the containers running
+npm start                   # http://localhost:3000
+npm run simulate            # 200 orders, 100 moving riders
+```
+`.env.example` lists every variable. `EVAL_HOOKS=true` enables `POST /api/eval/actors`; `SEED_DEMO=true` creates the demo logins below; `ANTHROPIC_API_KEY` (optional) switches support answers to Claude.
+
+## Test logins
+All use password `Tomato#Demo1` (created when `SEED_DEMO=true`): `admin@tomato.test`, `customer@tomato.test`, `restaurant@tomato.test`, `rider@tomato.test`. Log in with `POST /api/auth/login`.
+
+## Feature status
+| Item | Status |
+|---|---|
+| M1 Auth, roles, validation, one error format | Done |
+| M2 Order state machine, idempotent creation | Done |
+| M3 Rider locations (Redis GEO), offline after 60 s | Done |
+| M4 Dispatch: nearest rider, 30 s offers, race-safe | Done |
+| M5 Live tracking (SSE) with ETA | Done |
+| M6 Signed, idempotent payment webhook | Done |
+| M7 AI support with tool calls, delay classification | Done (Claude mode needs an API key; rule-based mode otherwise) |
+| G1 Dispatch race tests | Done (300 orders vs 100 riders) |
+| G2 Simulator | Done (`npm run simulate`) |
+| Bonus: rate limiting | Done |
+| Bonus: batching, surge-aware assignment | Not done |
 
 ## Notes
-- Money is an integer in the smallest unit (paise).
-- A repeated webhook event returns 200 with `duplicate: true` and changes nothing.
+- Money is an integer in the smallest unit. A repeated webhook event returns 200 with `duplicate: true`.
+- Track stream: `GET /api/orders/:id/track` (SSE). Send a Bearer token, or `?token=` from a browser. Events: `snapshot`, `status`, `rider_assigned`, `location`, each with `eta_seconds`.
+- Rate limits return 429: auth 20/min per IP, support 20/min per user, order creation 300/min per user.
+- Admin tokens from the test hook need `EVAL_ADMINS=true` and are off in production.
 
-## Dispatch
-- READY orders are queued; a worker offers each to the nearest rider with spare capacity within 5 km.
-- One live offer per order. It expires after 30 s and the next rider is tried.
-- Offer and accept lock the order row, then the rider row, so capacity checks cannot race.
-- A late accept gets 409 `OFFER_EXPIRED`.
-- A 5 s sweeper requeues waiting orders (no rider free, or a lost job).
-
-## Live tracking
-`GET /api/orders/:id/track` is a server-sent-events stream (customer, restaurant, assigned rider or admin).
-Send `Authorization: Bearer <jwt>`, or `?token=<jwt>` from a browser EventSource.
-- `snapshot` on connect, then `status`, `rider_assigned` and `location` events.
-- Each event: `{type, order_id, status, rider: {lat, lng} | null, eta_seconds | null, at}`.
-- ETA = straight-line distance x 1.3 at 20 km/h; before pickup it includes the leg to the restaurant.
-- Events go through Redis pub/sub, so any server instance can serve any viewer.
-- The stream closes after DELIVERED or CANCELLED.
-
-## AI support
-`POST /api/support/ask` with `{question, order_id?}` (customer or admin).
-- The assistant can only use four tools: `list_my_orders`, `get_order_status`, `get_order_timeline`, `classify_delay`.
-- Tools read live data and enforce ownership in code, so answers cannot come from another customer's order.
-- With `ANTHROPIC_API_KEY` set, Claude plans the tool calls and words the answer; its prompt forbids guessing.
-- Without a key, or if the model call fails, a rule-based answerer uses the same tools (`source: "rules"`).
-- `GET /api/support/delays` (admin) lists in-flight orders older than 10 min with the step that went wrong.
-- Delay codes: PAYMENT_DELAY, RESTAURANT_SLOW_TO_ACCEPT, RESTAURANT_SLOW_TO_PREPARE, NO_RIDER_AVAILABLE,
-  RIDERS_NOT_ACCEPTING, PICKUP_DELAY, SLOW_DELIVERY. Thresholds are in `src/classify.js`.
-- Every step is recorded in `order_events`, which is what "why is it late?" is answered from.
-
-## API docs, limits and load testing
-- Interactive docs: `/docs` (Swagger UI from a CDN); raw spec: `/docs/openapi.json`.
-- Rate limits (Redis, shared across instances, return 429 with `Retry-After`): auth 20/min per IP, support 20/min per user, order creation 300/min per user. Rider pings and webhooks are not limited.
-- Simulator: `node scripts/simulate.js` creates 200 orders and 100 moving riders (env: `ORDERS`, `RIDERS`, `BASE_URL`) and reports double assignments, capacity breaches and assignment latency.
-- Race test: `test/dispatch-race.test.js` runs 300 orders against 100 riders at once.
+## AI usage log
+I used AI heavily and ran, tested and committed everything myself, one phase at a time.
+- **Claude (Anthropic):** wrote the code for each phase: foundation and payments, rider locations, dispatch, tracking and ETA, AI support, docs and simulator, deployment files, and these documents.
+- **Codex:** used once to diagnose a missing-files problem; its replacement code was discarded in favour of the Claude version.
+- **What I did:** ran every phase and its manual checks, fixed environment problems (ports, Docker), chose the hosting, and reviewed the results before each commit.
+- **In the product:** support answers can use Claude through the Anthropic API; without a key a rule-based path uses the same tools.
