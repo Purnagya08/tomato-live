@@ -6,7 +6,7 @@ import { saveLocation } from './locations.js';
 
 const count = z.number().int().min(0).max(500).default(0);
 const input = z.object({
-  riders: count, restaurants: count, customers: count,
+  riders: count, restaurants: count, customers: count, admins: count,
   near: z.object({ lat: z.number(), lng: z.number() }),
   rider_capacity: z.number().int().min(1).max(10).default(2),
 });
@@ -28,6 +28,7 @@ export async function createActors(req, res) {
       riders: await make('rider', body.riders),
       restaurants: await make('restaurant', body.restaurants),
       customers: await make('customer', body.customers),
+      ...(body.admins && { admins: await make('admin', body.admins) }),
     };
   });
   await Promise.all(out.riders.map((r) => saveLocation(r.id, body.near.lat, body.near.lng)));

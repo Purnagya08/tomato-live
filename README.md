@@ -10,8 +10,8 @@ Order dispatch and live tracking backend.
 
 ## Status
 Done: auth and roles, order state machine, idempotent creation, payment webhook, eval actors, rider locations (Redis GEO, offline after 60 s).
-Also done: queue-based dispatch, live tracking (SSE).
-Next: AI support, API docs.
+Also done: queue-based dispatch, live tracking (SSE), AI support.
+Next: API docs, simulator, deployment.
 
 ## Notes
 - Money is an integer in the smallest unit (paise).
@@ -32,3 +32,14 @@ Send `Authorization: Bearer <jwt>`, or `?token=<jwt>` from a browser EventSource
 - ETA = straight-line distance x 1.3 at 20 km/h; before pickup it includes the leg to the restaurant.
 - Events go through Redis pub/sub, so any server instance can serve any viewer.
 - The stream closes after DELIVERED or CANCELLED.
+
+## AI support
+`POST /api/support/ask` with `{question, order_id?}` (customer or admin).
+- The assistant can only use four tools: `list_my_orders`, `get_order_status`, `get_order_timeline`, `classify_delay`.
+- Tools read live data and enforce ownership in code, so answers cannot come from another customer's order.
+- With `ANTHROPIC_API_KEY` set, Claude plans the tool calls and words the answer; its prompt forbids guessing.
+- Without a key, or if the model call fails, a rule-based answerer uses the same tools (`source: "rules"`).
+- `GET /api/support/delays` (admin) lists in-flight orders older than 10 min with the step that went wrong.
+- Delay codes: PAYMENT_DELAY, RESTAURANT_SLOW_TO_ACCEPT, RESTAURANT_SLOW_TO_PREPARE, NO_RIDER_AVAILABLE,
+  RIDERS_NOT_ACCEPTING, PICKUP_DELAY, SLOW_DELIVERY. Thresholds are in `src/classify.js`.
+- Every step is recorded in `order_events`, which is what "why is it late?" is answered from.
