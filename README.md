@@ -10,8 +10,8 @@ Order dispatch and live tracking backend.
 
 ## Status
 Done: auth and roles, order state machine, idempotent creation, payment webhook, eval actors, rider locations (Redis GEO, offline after 60 s).
-Also done: queue-based dispatch, live tracking (SSE), AI support.
-Next: API docs, simulator, deployment.
+Also done: queue-based dispatch, live tracking (SSE), AI support, API docs, rate limiting, simulator.
+Next: deployment.
 
 ## Notes
 - Money is an integer in the smallest unit (paise).
@@ -43,3 +43,9 @@ Send `Authorization: Bearer <jwt>`, or `?token=<jwt>` from a browser EventSource
 - Delay codes: PAYMENT_DELAY, RESTAURANT_SLOW_TO_ACCEPT, RESTAURANT_SLOW_TO_PREPARE, NO_RIDER_AVAILABLE,
   RIDERS_NOT_ACCEPTING, PICKUP_DELAY, SLOW_DELIVERY. Thresholds are in `src/classify.js`.
 - Every step is recorded in `order_events`, which is what "why is it late?" is answered from.
+
+## API docs, limits and load testing
+- Interactive docs: `/docs` (Swagger UI from a CDN); raw spec: `/docs/openapi.json`.
+- Rate limits (Redis, shared across instances, return 429 with `Retry-After`): auth 20/min per IP, support 20/min per user, order creation 300/min per user. Rider pings and webhooks are not limited.
+- Simulator: `node scripts/simulate.js` creates 200 orders and 100 moving riders (env: `ORDERS`, `RIDERS`, `BASE_URL`) and reports double assignments, capacity breaches and assignment latency.
+- Race test: `test/dispatch-race.test.js` runs 300 orders against 100 riders at once.
