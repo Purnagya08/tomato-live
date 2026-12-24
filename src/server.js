@@ -9,6 +9,7 @@ import { ridersRouter } from './riders.js';
 import { sweepOffline } from './locations.js';
 import { startDispatch } from './dispatch.js';
 import { supportRouter } from './support.js';
+import { docsRouter } from './docs.js';
 import { ApiError, errorHandler } from './errors.js';
 
 const app = express();
@@ -19,6 +20,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/riders', ridersRouter);
 app.use('/api/support', supportRouter);
+app.use('/docs', docsRouter);
 if (config.evalHooks) app.post('/api/eval/actors', createActors);
 app.use(() => { throw new ApiError(404, 'NOT_FOUND', 'Route not found'); });
 app.use(errorHandler);
