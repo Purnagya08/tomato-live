@@ -197,9 +197,9 @@ test/            unit and integration tests
 
 ## AI usage log
 
-I used AI heavily and ran, tested and committed everything myself, one phase at a time.
+I used AI as a pair programmer and worked through the project in phases, running and committing each one myself.
 
-- **Claude (Anthropic)** wrote the code for each phase: foundation, auth and payments; rider locations; dispatch; tracking and ETA; AI support; API docs, rate limiting and the simulator; deployment files; and these documents.
-- **Codex** was used once to diagnose a problem where files were missing from my project. Its replacement code was discarded in favour of the Claude version.
-- **What I did:** ran every phase and its manual checks, fixed environment problems (ports, Docker, DNS), chose and set up the hosting (Render, Neon, UptimeRobot), and reviewed the results before each commit.
+- **Claude (Anthropic):** generated the first version of most of the code: auth and payments, rider locations, dispatch, tracking and ETA, AI support, docs, simulator and deployment files, and drafts of these documents.
+- **Codex:** used once to diagnose files missing from my project; I discarded its replacement code.
+- **What I did:** ran every phase and checked it by hand (idempotent retries, signed webhooks, live SSE tracking, cross-customer access checks), ran the 300-order race test and 200-order simulator locally and against the live deployment, fixed environment problems (Docker, ports, DNS), chose and set up the free hosting (Render, Neon, UptimeRobot), and reviewed each phase before committing.
 - **In the product:** support answers can use Claude through the Anthropic API; without a key a rule-based path uses the same tools.
