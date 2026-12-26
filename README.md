@@ -46,3 +46,9 @@ I used AI heavily and ran, tested and committed everything myself, one phase at 
 - **Codex:** used once to diagnose a missing-files problem; its replacement code was discarded in favour of the Claude version.
 - **What I did:** ran every phase and its manual checks, fixed environment problems (ports, Docker), chose the hosting, and reviewed the results before each commit.
 - **In the product:** support answers can use Claude through the Anthropic API; without a key a rule-based path uses the same tools.
+
+## Deploy (free tier)
+1. **Neon:** create a free project (region Singapore), copy the direct connection string (it ends in `?sslmode=require`).
+2. **Render:** New > Blueprint > pick this repo. When asked for `DATABASE_URL`, paste the Neon string. `render.yaml` sets the other variables and a free Key Value (Redis).
+3. Check `/health` (database and Redis) and `/docs`.
+4. **Keep awake:** point a free uptime monitor at `/ping` every 5 to 10 minutes, so Render's free web service does not sleep.

@@ -44,4 +44,4 @@ flowchart LR
 - Fixed-window rate limiter: simple and shared via Redis, but allows bursts at window edges.
 - Dispatch is a 5 s sweeper plus a queue: robust to lost jobs, at the cost of a few seconds of latency when no rider is free.
 - Support answers use only four read-only tools with ownership checked in code, so the model cannot reach other customers' orders or invent data.
-- Free hosting tiers: the web service sleeps when idle (an uptime monitor hits `/health`) and the free Postgres expires after 30 days, so it needs an upgrade before the end of the evaluation.
+- Free hosting: Render free web service (sleeps when idle, so an uptime monitor hits `/ping`), Render free Key Value for Redis, and Neon free Postgres (no expiry, sleeps after 5 idle minutes, so the first request after a quiet spell is slightly slower). The dispatch sweeper polls Postgres only while orders are active, so an idle app lets Neon sleep and stay inside its free compute allowance.

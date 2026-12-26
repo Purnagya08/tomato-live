@@ -6,8 +6,8 @@ services:
     region: singapore
     healthCheckPath: /health
     envVars:
-      - key: DATABASE_URL
-        fromDatabase: { name: tomato-db, property: connectionString }
+      - key: DATABASE_URL # paste the Neon connection string when Render asks
+        sync: false
       - key: REDIS_URL
         fromService: { type: keyvalue, name: tomato-redis, property: connectionString }
       - key: JWT_SECRET
@@ -26,7 +26,3 @@ keyvalue:
     region: singapore
     maxmemoryPolicy: noeviction # the job queue must never lose keys
     ipAllowList: [] # reachable only from inside Render
-databases:
-  - name: tomato-db
-    plan: free
-    region: singapore
