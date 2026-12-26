@@ -16,6 +16,7 @@ import { ApiError, errorHandler } from './errors.js';
 
 const app = express();
 app.set('trust proxy', 1); // behind Render's proxy, so rate limits see the real client IP
+app.get('/ping', (req, res) => res.send('ok')); // for uptime monitors: never touches the database
 app.get('/health', async (req, res) => {
   await pool.query('SELECT 1');
   await redis.ping();

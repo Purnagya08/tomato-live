@@ -14,7 +14,12 @@ export const queue = new Queue('dispatch', {
   connection,
   defaultJobOptions: { removeOnComplete: true, removeOnFail: 100 },
 });
-export const enqueueDispatch = (orderId, delay = 0) => queue.add('dispatch', { orderId }, { delay });
+// The sweeper only polls Postgres while this key exists, so an idle app lets a serverless database sleep.
+const markActive = () => connection.set('dispatch:active', '1', 'EX', 600);
+export const enqueueDispatch = async (orderId, delay = 0) => {
+  await markActive();
+  return queue.add('dispatch', { orderId }, { delay });
+};
 
 // Lock order is always order row, then rider row, to avoid deadlocks.
 const lockOrder = async (db, id) =>
@@ -115,8 +120,10 @@ export function startDispatch() {
   const worker = new Worker('dispatch', (job) => dispatch(job.data.orderId), { connection, concurrency: 10 });
   worker.on('failed', (_job, err) => console.error('Dispatch failed:', err.message));
 
+  markActive().catch(() => {}); // after a restart, look for waiting orders once
   setInterval(async () => {
     try {
+      if (!(await connection.get('dispatch:active'))) return;
       const { rows } = await pool.query(
         `SELECT id FROM orders o WHERE status='READY' AND rider_id IS NULL AND NOT EXISTS
            (SELECT 1 FROM offers f WHERE f.order_id=o.id AND f.status='PENDING' AND f.expires_at > now())
